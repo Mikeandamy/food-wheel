@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>今天吃什么？</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            padding: 20px;
+            overflow-x: hidden;
+        }
+
+        .title {
+            color: white;
+            font-size: 28px;
+            font-weight: bold;
+            margin-bottom: 10px;
+            text-shadow: 2px 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .subtitle {
+            color: rgba(255,255,255,0.9);
+            font-size: 14px;
+            margin-bottom: 30px;
+        }
+
+        .wheel-container {
+            position: relative;
+            width: 300px;
+            height: 300px;
+            margin-bottom: 30px;
+        }
+
+        .wheel {
+            width: 100%;
+            height: 100%;
+            border-radius: 50%;
+            position: relative;
+            overflow: hidden;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.3);
+            transition: transform 4s cubic-bezier(0.17, 0.67, 0.12, 0.99);
+        }
+
+        .wheel-item {
+            position: absolute;
+            width: 50%;
+            height: 50%;
+            transform-origin: right bottom;
+            left: 0;
+            top: 0;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            font-size: 14px;
+            color: white;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.3);
+            padding-left: 10px;
+        }
+
+        .wheel-item span {
+            transform: rotate(45deg);
+            display: block;
+            text-align: center;
+            width: 80px;
+        }
+
+        .pointer {
+            position: absolute;
+            top: -20px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 0;
+            height: 0;
+            border-left: 20px solid transparent;
+            border-right: 20px solid transparent;
+            border-top: 40px solid #ff6b6b;
+            z-index: 10;
+            filter: drop-shadow(0 2px 4px rgba(0,0,0,0.3));
+        }
+
+        .center-circle {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            width: 50px;
+            height: 50px;
+            background: white;
+            border-radius: 50%;
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+            z-index: 5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 20px;
+        }
+
+        .spin-btn {
+            background: linear-gradient(45deg, #f093fb 0%, #f5576c 100%);
+            color: white;
+            border: none;
+            padding: 18px 60px;
+            font-size: 20px;
+            font-weight: bold;
+            border-radius: 50px;
+            cursor: pointer;
+            box-shadow: 0 6px 20px rgba(245, 87, 108, 0.4);
+            transition: all 0.3s ease;
+            margin-bottom: 20px;
+        }
+
+        .spin-btn:active {
+            transform: scale(0.95);
+            box-shadow: 0 3px 10px rgba(245, 87, 108, 0.4);
+        }
+
+        .spin-btn:disabled {
+            opacity: 0.6;
+            cursor: not-allowed;
+        }
+
+        .result {
+            background: white;
+            padding: 20px 40px;
+            border-radius: 15px;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.2);
+            text-align: center;
+            min-width: 200px;
+            opacity: 0;
+            transform: translateY(20px);
+            transition: all 0.5s ease;
+        }
+
+        .result.show {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        .result-label {
+            color: #666;
+            font-size: 14px;
+            margin-bottom: 5px;
+        }
+
+        .result-text {
+            color: #333;
+            font-size: 28px;
+            font-weight: bold;
+            color: #764ba2;
+        }
+
+        .edit-btn {
+            margin-top: 20px;
+            background: rgba(255,255,255,0.2);
+            color: white;
+            border: 1px solid rgba(255,255,255,0.3);
+            padding: 10px 25px;
+            border-radius: 25px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: all 0.3s ease;
+        }
+
+        .edit-btn:active {
+            background: rgba(255,255,255,0.3);
+        }
+
+        .modal {
+            display: none;
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            z-index: 100;
+            align-items: center;
+            justify-content: center;
+            padding: 20px;
+        }
+
+        .modal.show {
+            display: flex;
+        }
+
+        .modal-content {
+            background: white;
+            border-radius: 20px;
+            padding: 25px;
+            width: 100%;
+            max-width: 350px;
+            max-height: 80vh;
+            overflow-y: auto;
+        }
+
+        .modal-title {
+            font-size: 20px;
+            font-weight: bold;
+            margin-bottom: 15px;
+            color: #333;
+        }
+
+        .food-input {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            margin-bottom: 10px;
+            font-size: 16px;
+            outline: none;
+            transition: border-color 0.3s;
+        }
+
+        .food-input:focus {
+            border-color: #764ba2;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-top: 15px;
+        }
+
+        .btn {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: all 0.3s;
+        }
+
+        .btn-primary {
+            background: linear-gradient(45deg, #667eea 0%, #764ba2 100%);
+            color: white;
+        }
+
+        .btn-secondary {
+            background: #f0f0f0;
+            color: #333;
+        }
+
+        .btn:active {
+            opacity: 0.8;
+        }
+
+        .confetti {
+            position: fixed;
+            width: 10px;
+            height: 10px;
+            pointer-events: none;
+            z-index: 99;
+        }
+
+        @keyframes confetti-fall {
+            0% {
+                transform: translateY(-100px) rotate(0deg);
+                opacity: 1;
+            }
+            100% {
+                transform: translateY(100vh) rotate(720deg);
+                opacity: 0;
+            }
+        }
+    </style>
+</head>
+<body>
+    <h1 class="title">今天吃什么？</h1>
+    <p class="subtitle">点击按钮，让命运决定你的下一餐</p>
+
+    <div class="wheel-container">
+        <div class="pointer"></div>
+        <div class="wheel" id="wheel"></div>
+        <div class="center-circle">🍽️</div>
+    </div>
+
+    <button class="spin-btn" id="spinBtn" onclick="spin()">开始转动</button>
+
+    <div class="result" id="result">
+        <div class="result-label">命运选择了</div>
+        <div class="result-text" id="resultText">-</div>
+    </div>
+
+    <button class="edit-btn" onclick="openModal()">自定义食物</button>
+
+    <div class="modal" id="modal">
+        <div class="modal-content">
+            <div class="modal-title">设置转盘食物</div>
+            <div id="inputContainer"></div>
+            <div class="btn-group">
+                <button class="btn btn-secondary" onclick="closeModal()">取消</button>
+                <button class="btn btn-primary" onclick="saveFoods()">保存</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // 默认食物列表
+        let foods = ['火锅', '烧烤', '麻辣烫', '汉堡', '披萨', '寿司', '拉面', '炒饭'];
+
+        // 颜色配置
+        const colors = [
+            '#FF6B6B', '#4ECDC4', '#45B7D1', '#FFA07A', 
+            '#98D8C8', '#F7DC6F', '#BB8FCE', '#85C1E2'
+        ];
+
+        let isSpinning = false;
+        let currentRotation = 0;
+
+        // 初始化转盘
+        function initWheel() {
+            const wheel = document.getElementById('wheel');
+            wheel.innerHTML = '';
+
+            const count = foods.length;
+            const angle = 360 / count;
+
+            foods.forEach((food, index) => {
+                const item = document.createElement('div');
+                item.className = 'wheel-item';
+                item.style.transform = `rotate(${index * angle}deg)`;
+                item.style.background = `conic-gradient(from 0deg, ${colors[index % colors.length]} 0deg, ${colors[index % colors.length]} ${angle}deg, transparent ${angle}deg)`;
+                item.style.clipPath = `polygon(0 0, 100% 0, 100% 100%)`;
+
+                // 创建扇形背景
+                const bg = document.createElement('div');
+                bg.style.position = 'absolute';
+                bg.style.width = '100%';
+                bg.style.height = '100%';
+                bg.style.background = colors[index % colors.length];
+                bg.style.transform = `rotate(${angle/2}deg)`;
+                bg.style.transformOrigin = 'right bottom';
+
+                const span = document.createElement('span');
+                span.textContent = food;
+                span.style.transform = `rotate(${angle/2}deg)`;
+
+                item.innerHTML = '';
+                item.appendChild(span);
+                item.style.background = colors[index % colors.length];
+
+                wheel.appendChild(item);
+            });
+        }
+
+        // 转动转盘
+        function spin() {
+            if (isSpinning) return;
+
+            isSpinning = true;
+            document.getElementById('spinBtn').disabled = true;
+            document.getElementById('result').classList.remove('show');
+
+            // 随机旋转角度 (至少转5圈)
+            const spinAngle = 1800 + Math.random() * 1800;
+            currentRotation += spinAngle;
+
+            const wheel = document.getElementById('wheel');
+            wheel.style.transform = `rotate(${currentRotation}deg)`;
+
+            // 计算结果
+            setTimeout(() => {
+                const count = foods.length;
+                const angle = 360 / count;
+                const actualRotation = currentRotation % 360;
+                const index = Math.floor((360 - actualRotation + angle/2) / angle) % count;
+                const selectedFood = foods[index];
+
+                document.getElementById('resultText').textContent = selectedFood;
+                document.getElementById('result').classList.add('show');
+
+                // 创建彩带效果
+                createConfetti();
+
+                isSpinning = false;
+                document.getElementById('spinBtn').disabled = false;
+            }, 4000);
+        }
+
+        // 创建彩带
+        function createConfetti() {
+            for (let i = 0; i < 30; i++) {
+                setTimeout(() => {
+                    const confetti = document.createElement('div');
+                    confetti.className = 'confetti';
+                    confetti.style.left = Math.random() * 100 + 'vw';
+                    confetti.style.background = colors[Math.floor(Math.random() * colors.length)];
+                    confetti.style.animation = `confetti-fall ${2 + Math.random()}s linear`;
+                    document.body.appendChild(confetti);
+
+                    setTimeout(() => confetti.remove(), 4000);
+                }, i * 50);
+            }
+        }
+
+        // 打开编辑模态框
+        function openModal() {
+            const container = document.getElementById('inputContainer');
+            container.innerHTML = '';
+
+            foods.forEach((food, index) => {
+                const input = document.createElement('input');
+                input.type = 'text';
+                input.className = 'food-input';
+                input.value = food;
+                input.placeholder = `食物 ${index + 1}`;
+                input.dataset.index = index;
+                container.appendChild(input);
+            });
+
+            document.getElementById('modal').classList.add('show');
+        }
+
+        // 关闭模态框
+        function closeModal() {
+            document.getElementById('modal').classList.remove('show');
+        }
+
+        // 保存食物列表
+        function saveFoods() {
+            const inputs = document.querySelectorAll('.food-input');
+            const newFoods = [];
+
+            inputs.forEach(input => {
+                if (input.value.trim()) {
+                    newFoods.push(input.value.trim());
+                }
+            });
+
+            if (newFoods.length >= 2) {
+                foods = newFoods;
+                initWheel();
+                closeModal();
+                document.getElementById('result').classList.remove('show');
+            } else {
+                alert('请至少输入2个食物选项');
+            }
+        }
+
+        // 点击模态框外部关闭
+        document.getElementById('modal').addEventListener('click', function(e) {
+            if (e.target === this) {
+                closeModal();
+            }
+        });
+
+        // 初始化
+        initWheel();
+    </script>
+</body>
+</html>
